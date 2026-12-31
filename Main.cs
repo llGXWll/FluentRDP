@@ -18,7 +18,7 @@ using Forms=System.Windows.Forms;
 using System.Globalization;
 [assembly:AssemblyTitle("FluentRDP")]
 [assembly:AssemblyDescription("Windows 远程桌面客户端")]
-[assembly:AssemblyVersion("1.3.1.0")]
+[assembly:AssemblyVersion("1.4.0.0")]
 namespace FluentDesk {
 public static class Entry {
     [STAThread] public static int Main(string[] args){
@@ -142,9 +142,9 @@ public sealed class Launcher {
     bool RealMulti(){return Profile.Multi(display.SelectedIndex,chosen.Count,Forms.Screen.AllScreens.Length);}
     void Route(){
         var route=Get<TextBlock>("Route");
-        bool external=native.IsChecked==true||RealMulti();
-        if(nativeInfo!=null)nativeInfo.Text=native.IsChecked==true?"已启用。下次连接使用 Windows 凭据窗口和系统连接栏。":RealMulti()?"已关闭。当前选择多块屏幕，跨屏仍需系统 MSTSC。":"已关闭。下次连接使用 FluentRDP 登录框和工具栏。";
-        route.Text=external?"系统 MSTSC  ·  使用系统登录窗口和连接栏":"内嵌连接  ·  FluentRDP 工具栏";
+        bool external=native.IsChecked==true;
+        if(nativeInfo!=null)nativeInfo.Text=native.IsChecked==true?"已启用。下次连接使用 Windows 凭据窗口和系统连接栏。":"已关闭。下次连接使用 FluentRDP 登录框和工具栏。";
+        route.Text=external?"系统 MSTSC  ·  使用系统登录窗口和连接栏":RealMulti()?"内嵌多屏  ·  FluentRDP 工具栏":"内嵌连接  ·  FluentRDP 工具栏";
         route.SetResourceReference(TextBlock.ForegroundProperty,external?"Muted":"Accent");
     }
     public void Status(string text,bool error=false){
@@ -181,7 +181,7 @@ public sealed class Launcher {
             }
             Fill(p);Expand(true);
             if(p.Display>0){
-                Switch(0);Status("已导入连接，请核对账号。只有跨多块屏幕或勾选系统模式时才调用 MSTSC。");
+                Switch(0);Status("已导入连接，请核对账号。默认使用 FluentRDP 内嵌连接。");
             }else Status("已导入基本连接和显示参数。网关、密码、脚本和设备授权未导入，请核对后再连接。");
         }
         catch(Exception e){Status(Ui.Err(e),true);}
@@ -240,7 +240,7 @@ public sealed class Launcher {
             panel.Children.Add(Ui.Row("\uE91B","画质",perf));
             panel.Children.Add(Ui.Row("\uE7F4","多显示器",display));
             if(display.SelectedIndex==2)Screens();
-            if(multi)Hint("跨屏通过系统 MSTSC 全屏打开。只选一块屏幕即可使用 FluentRDP 工具栏。");
+            if(multi)Hint(native.IsChecked==true?"已在「体验」开启系统 MSTSC。取消勾选可使用内嵌多屏。":"跨屏使用本机布局，连接栏在主屏。指定屏幕时，先选远程主屏，再选相邻屏幕。");
             else{full.Margin=new Thickness(5,10,0,3);if(display.SelectedIndex==0)panel.Children.Add(full);
                 Hint(display.SelectedIndex==0?"仅缩放画面会保持远端尺寸。动态调整可能使远端桌面图标重新排列。":"选择一块显示器时使用全屏，双击连接栏地址可退出全屏。");}
         }else if(index==2){
@@ -250,7 +250,7 @@ public sealed class Launcher {
         }else if(index==3){
             native.Margin=new Thickness(6,5,0,4);panel.Children.Add(native);
             nativeInfo=Ui.Label("",13,"Muted");nativeInfo.Margin=new Thickness(6,4,8,10);nativeInfo.TextWrapping=TextWrapping.Wrap;panel.Children.Add(nativeInfo);Route();
-            Hint("FluentRDP  1.3.1   ·   界面跟随 Windows 深浅色设置");
+            Hint("FluentRDP  1.4 预览版   ·   界面跟随 Windows 深浅色设置");
         }
         W.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate{
             if(!W.IsVisible)return;var s=Forms.Screen.FromHandle(new WindowInteropHelper(W).Handle);
@@ -289,9 +289,11 @@ public sealed class Launcher {
         }
         var group=new StackPanel();group.Children.Add(wrap);
         var row=new DockPanel{Margin=new Thickness(14,0,11,5)};
-        var check=Ui.Btn("核对系统编号",delegate{try{Process.Start(Path.Combine(Environment.SystemDirectory,"mstsc.exe"),"/l");}catch(Exception e){Status(Ui.Err(e),true);}});
+        var check=Ui.Btn("查看屏幕布局",delegate{
+            MessageBox.Show(W,string.Join("\n",ss.Select((s,i)=>"显示器 "+(i+1)+(s.Primary?"（主屏）":"")+"   ·   "+s.Bounds.Width+" × "+s.Bounds.Height+"   ·   坐标 ("+s.Bounds.X+", "+s.Bounds.Y+")")),"本机屏幕布局");
+        });
         check.Style=(Style)W.Resources["Plain"];check.FontSize=12;check.Foreground=Ui.B("Accent");DockPanel.SetDock(check,Dock.Right);row.Children.Add(check);
-        var msg=chosen.Count==0?"请选择至少一台显示器":"已选择 "+chosen.Count+" 台显示器   ·   系统编号 "+string.Join("、",chosen);
+        var msg=chosen.Count==0?"请选择至少一台显示器":"已选择 "+chosen.Count+" 台   ·   "+string.Join("、",chosen.Select(i=>"屏 "+(i+1)))+(chosen.Count>1?"（首选为主屏）":"");
         var note=Ui.Label(msg,12,chosen.Count==0?"Danger":"Muted");note.TextWrapping=TextWrapping.Wrap;row.Children.Add(note);
         group.Children.Add(row);panel.Children.Add(new Border{Background=Ui.B("Card"),BorderBrush=Ui.B("Edge"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(7),Child=group,Margin=new Thickness(0,2,0,2)});
     }
@@ -302,9 +304,9 @@ public sealed class Launcher {
     void Connect(){
         try{
             var p=Collect();Status("");
-            if(!p.UseSystem&&p.DynamicOptIn&&MessageBox.Show(W,"动态调整会改变远程桌面分辨率，可能使图标重新排列。要继续吗？","动态分辨率",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){resolution.Text="仅缩放画面（保持布局）";Expand(true);Switch(1);return;}
+            if(!p.UseSystem&&!p.MultiScreen&&p.DynamicOptIn&&MessageBox.Show(W,"动态调整会改变远程桌面分辨率，可能使图标重新排列。要继续吗？","动态分辨率",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){resolution.Text="仅缩放画面（保持布局）";Expand(true);Switch(1);return;}
             if(p.UseSystem){
-                if(MessageBox.Show(W,"本次将交给系统 MSTSC，显示系统连接栏，Windows 可能优先显示保存过的账号。\n\n需要 FluentRDP 工具栏时，请只使用一块显示器，并取消「体验」中的系统模式。\n\n继续使用系统 MSTSC 吗？","系统连接模式",MessageBoxButton.YesNo,MessageBoxImage.Information,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                if(MessageBox.Show(W,"本次将交给系统 MSTSC，显示系统连接栏，Windows 可能优先显示保存过的账号。\n\n需要 FluentRDP 工具栏时，请取消「体验」中的系统模式。\n\n继续使用系统 MSTSC 吗？","系统连接模式",MessageBoxButton.YesNo,MessageBoxImage.Information,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
                 Settings.Native(p);Remember(p);Status("已交给系统远程桌面打开。");return;
             }
             var session=new Session(this,p,false);session.Show();

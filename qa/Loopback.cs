@@ -8,7 +8,7 @@ using System.Threading;
 using System.Diagnostics;
 using FluentDesk;
 class TestLoop {
- [STAThread] public static int Main(){
+ [STAThread] public static int Main(string[] args){
    try{
     var app=new Application();app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
     var listen=new TcpListener(IPAddress.IPv6Loopback,0);listen.Start();
@@ -19,6 +19,12 @@ class TestLoop {
     session.Closed+=delegate{done=true;};
     session.Show();
     if(session.TestFailure!=null)throw session.TestFailure;
+    bool multi=args.Length==1&&args[0]=="--multi";
+    if(multi){
+        session.Surface.Security.UseMultimon=true;
+        session.SetFull(true);session.Surface.Client.FullScreen=true;
+        if(!session.Surface.Security.UseMultimon||session.WindowStyle!=WindowStyle.None)throw new InvalidOperationException("Multimon not enabled");
+    }
     session.Surface.On(1,new Action(delegate{starting=true;}));
     var clock=Stopwatch.StartNew();
     var frame=new DispatcherFrame();
@@ -38,7 +44,7 @@ class TestLoop {
     timer.Start();
     session.Surface.Client.Connect();
     Dispatcher.PushFrame(frame);
-    File.WriteAllText("loop-report.txt","White before authentication="+blank+"; OnConnecting="+starting+"; IPv6 loopback accepted="+accepted+"; OnDisconnected closed session="+done);
+    File.WriteAllText("loop-report.txt","Multi="+multi+"; White before authentication="+blank+"; OnConnecting="+starting+"; IPv6 loopback accepted="+accepted+"; OnDisconnected closed session="+done);
     if(!done)session.Close();main.W.Close();app.Shutdown();
     return done&&starting&&accepted&&blank?0:2;
    }catch(Exception e){File.WriteAllText("loop-report.txt",e.ToString());return 1;}

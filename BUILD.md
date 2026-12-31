@@ -15,7 +15,7 @@ The MSI is a separate packaging step. Use the WiX 5.0.2 CLI and the matching Wix
 ```powershell
 wix extension add WixToolset.UI.wixext/5.0.2
 .\packaging\Build-Installer.ps1
-wix msi validate .\dist\FluentRDP-1.3.1-x64.msi
+wix msi validate .\dist\FluentRDP-1.4-preview-x64.msi
 ```
 
-The script also accepts absolute paths via -Wix and -UIExtension. Use -Executable to package an existing 1.3.1 build. The Chinese installer adds a Start menu shortcut and installs to %LOCALAPPDATA%\FluentRDP.Client for the current user. ICE91 warnings reflect the intended per-user scope. The portable ZIP contains the same executable, LICENSE and the user guide.
+The script also accepts absolute paths via -Wix and -UIExtension. Use -Executable to package an existing 1.4.0 preview build. The Chinese installer adds a Start menu shortcut and installs to %LOCALAPPDATA%\FluentRDP.Preview for the current user. ICE91 warnings reflect the intended per-user scope. The portable ZIP contains the same executable, LICENSE and the user guide.

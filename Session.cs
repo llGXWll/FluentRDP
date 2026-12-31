@@ -27,6 +27,15 @@ public class RdpSurface:Forms.AxHost {
         foreach(var h in handlers)try{ComEventsHelper.Remove(GetOcx(),iid,h.Key,h.Value);}catch{}
         handlers.Clear();
     }
+    internal void ConfigureMonitors(string selected){
+        Security.UseMultimon=true;
+        if(!Security.UseMultimon)throw new InvalidOperationException("本机 RDP 控件未启用多屏，请改用单屏。");
+        if(selected!=null){
+            object ids=selected;
+            try{((IMsRdpExtendedSettings)GetOcx()).set_Property("SelectedMonitors",ref ids);}
+            catch(COMException ex){throw new InvalidOperationException("此系统不支持指定多块屏幕，请改选所有显示器或单屏。",ex);}
+        }
+    }
     public void SetScale(int scale){
         var opt=(IMsRdpExtendedSettings)GetOcx();
         object factor=(uint)scale;
@@ -54,7 +63,13 @@ public class Session:Window {
     public Exception TestFailure;
     internal Window BarWindow { get { return floating; } }
     [DllImport("user32.dll")]static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
-    public Session(Launcher launch,Profile profile,bool test){
+    readonly MonitorPlan plan;
+    bool singleFallback;
+    [StructLayout(LayoutKind.Sequential)]struct Box{public int Left,Top,Right,Bottom;}
+    [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr hwnd,out Box rect);
+    public Session(Launcher launch,Profile profile,bool test):this(launch,profile,test,MonitorPlan.Current(profile)){}
+    internal Session(Launcher launch,Profile profile,bool test,MonitorPlan layout){
+        plan=layout;
         parent=launch;P=profile;initialQuality=profile.Quality;testing=test;Title=P.Endpoint+"  ·  FluentRDP";Icon=Ui.Icon();
         Width=Math.Min(1190,SystemParameters.WorkArea.Width*.9);Height=Math.Min(786,SystemParameters.WorkArea.Height*.88);
         WindowStartupLocation=WindowStartupLocation.CenterScreen;MinWidth=520;MinHeight=330;
@@ -70,9 +85,12 @@ public class Session:Window {
         holder.Child=frame;((System.ComponentModel.ISupportInitialize)Surface).EndInit();
         LoginCover.BringToFront();
         holder.SizeChanged+=delegate{QueueResize();};
-        resize.Tick+=delegate{resize.Stop();if(logged&&P.Resolution=="自动")RefreshDisplay(false);};
+        resize.Tick+=delegate{resize.Stop();if(plan==null&&logged&&P.Resolution=="自动")RefreshDisplay(false);};
         timer.Tick+=delegate{AutoHide();};
-        SourceInitialized+=delegate{Ui.Frame(this);};
+        SourceInitialized+=delegate{
+            Ui.Frame(this);
+            if(plan!=null)HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(DisplayMessage);
+        };
         Loaded+=delegate{
             try{
                 bool startFull=P.Full||P.Display!=0;
@@ -84,9 +102,12 @@ public class Session:Window {
                 }
                 if(startFull){
                     SetFull(true);UpdateLayout();
-                    var d=Pixels();Surface.Client.DesktopWidth=d[0];Surface.Client.DesktopHeight=d[1];
+                    if(plan==null){
+                        var d=Pixels();Surface.Client.DesktopWidth=d[0];Surface.Client.DesktopHeight=d[1];
+                    }
                 }
                 if(!testing){
+                    if(plan!=null&&plan.Topology!=Profile.Layout())throw new InvalidOperationException("显示器布局已变化，请重新选择。");
                     parent.W.Hide();
                     Surface.Client.Connect();
                     Surface.Focus();
@@ -109,6 +130,14 @@ public class Session:Window {
         };
         StateChanged+=delegate{if(full&&floating!=null&&WindowState!=WindowState.Minimized){PlaceBar();lastOver=DateTime.Now;}};
         PreviewKeyDown+=(o,e)=>{if((e.Key==Key.Pause||e.Key==Key.Cancel)&&(Keyboard.Modifiers&(ModifierKeys.Control|ModifierKeys.Alt))==(ModifierKeys.Control|ModifierKeys.Alt)){e.Handled=true;SetFull(!full);}};
+    }
+    IntPtr DisplayMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){
+        if(message==0x7e&&plan!=null)Later(delegate{
+            if(!ready||plan.Topology==Profile.Layout())return;
+            if(full)SetFull(false);
+            metric.Text="布局已变";metric.ToolTip="请重新连接以更新多屏布局。";
+        });
+        return IntPtr.Zero;
     }
     void Later(Action a){Dispatcher.BeginInvoke(new Action(delegate{if(!ending)a();}));}
     void Init(){
@@ -146,6 +175,12 @@ public class Session:Window {
         security.PromptForCredsOnClient=choose;
         if(!choose)Login.ApplyName(c,P.User);
         if(c.SecuredSettingsEnabled!=0)c.SecuredSettings3.KeyboardHookMode=2;
+        if(plan!=null){
+            stableWidth=plan.Bounds.Width;stableHeight=plan.Bounds.Height;
+            c.DesktopWidth=stableWidth;c.DesktopHeight=stableHeight;
+            Surface.ConfigureMonitors(plan.Selection);
+            FitLocal();ready=true;return;
+        }
         if(P.Resolution=="保持布局"){
             var screen=Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
             int id=P.SingleScreen();if(id>=0)screen=Forms.Screen.AllScreens[id];
@@ -163,7 +198,7 @@ public class Session:Window {
     }
     void FitLocal(){
         if(holder==null)return;
-        if(P.Resolution=="自动"||stableWidth<1||stableHeight<1){
+        if((plan==null&&P.Resolution=="自动")||stableWidth<1||stableHeight<1){
             holder.Width=holder.Height=double.NaN;return;
         }
         if(viewport.ActualWidth<=0||viewport.ActualHeight<=0)return;
@@ -187,7 +222,19 @@ public class Session:Window {
         LoginCover.Hide();Surface.Invalidate(true);
     }
     void LoggedIn(){
-        if(P.Resolution!="自动"){
+        if(plan!=null){
+            try{
+                int count=(int)Surface.Security.RemoteMonitorCount;
+                if(count>0&&count!=plan.Screens.Length){
+                    singleFallback=true;
+                    if(full)SetFull(false);
+                    if(Surface.Client.DesktopWidth>0&&Surface.Client.DesktopHeight>0){
+                        stableWidth=Surface.Client.DesktopWidth;stableHeight=Surface.Client.DesktopHeight;FitLocal();
+                    }
+                    MessageBox.Show(this,"远端返回 "+count+" 块屏幕，与请求的 "+plan.Screens.Length+" 块不符。已切换到窗口显示，请检查远端多屏策略或重新连接。","多屏布局");
+                }
+            }catch(COMException){/* Some older servers do not expose the monitor count. */}
+        }else if(P.Resolution!="自动"){
             var remote=Surface.Client;
             if(remote.DesktopWidth>0&&remote.DesktopHeight>0){stableWidth=remote.DesktopWidth;stableHeight=remote.DesktopHeight;FitLocal();}
         }
@@ -203,9 +250,9 @@ public class Session:Window {
         Fail("连接已断开（"+code+"）  "+msg);
     }
     void Fail(string message){parent.Status(message,true);ending=true;Close();}
-    void QueueResize(){if(P.Resolution!="自动"||!ready||!logged||ending||WindowState==WindowState.Minimized)return;resize.Stop();resize.Start();}
+    void QueueResize(){if(plan!=null||P.Resolution!="自动"||!ready||!logged||ending||WindowState==WindowState.Minimized)return;resize.Stop();resize.Start();}
     bool RefreshDisplay(bool manual){
-        if(!logged||ending||WindowState==WindowState.Minimized)return false;
+        if(plan!=null||!logged||ending||WindowState==WindowState.Minimized)return false;
         var d=Pixels();
         if(!manual&&lastW==d[0]&&lastH==d[1]&&lastScale==d[2])return true;
         try{
@@ -228,7 +275,7 @@ public class Session:Window {
         stableWidth=lastW;stableHeight=lastH;FitLocal();parent.Fill(P);parent.Remember(P);Surface.Focus();
     }
     void LockCurrent(){
-        if(!logged)return;
+        if(!logged||plan!=null)return;
         resize.Stop();
         var c=Surface.Client;
         stableWidth=c.DesktopWidth;stableHeight=c.DesktopHeight;
@@ -263,7 +310,11 @@ public class Session:Window {
             if(full&&floating!=null){
                 var win=floating;
                 try{win.DragMove();}catch{}
-                if(floating!=null){posX=Math.Max(0,Math.Min(1,(win.Left-Left)/Math.Max(1,ActualWidth-win.Width)));PlaceBar();}
+                if(floating!=null&&plan!=null){
+                    Box b;if(GetWindowRect(new WindowInteropHelper(floating).Handle,out b))
+                        posX=Math.Max(0,Math.Min(1,(double)(b.Left-plan.Primary.Left)/Math.Max(1,plan.Primary.Width-(b.Right-b.Left))));
+                    PlaceBar();
+                }else if(floating!=null){posX=Math.Max(0,Math.Min(1,(win.Left-Left)/Math.Max(1,ActualWidth-win.Width)));PlaceBar();}
             }
         };d.Children.Add(address);return wrap;
     }
@@ -279,6 +330,22 @@ public class Session:Window {
     }
     internal void BuildMenu(Flyout m,int page,bool canChange){
         Action home=()=>BuildMenu(m,0,canChange);
+        if(page==4&&plan!=null){
+            m.Reset(home);m.Add("\uE72B","屏幕布局",home,"本机选择",false,false,true,true);
+            m.Line();
+            int[] ids=plan.Selection==null?null:Profile.Ids(plan.Selection);
+            for(int i=0;i<plan.Screens.Length;i++){
+                var rect=plan.Screens[i];
+                var row=new DockPanel{Margin=new Thickness(13,9,12,9)};
+                var dimensions=Ui.Label(rect.Width+" × "+rect.Height,13,"Muted");
+                DockPanel.SetDock(dimensions,Dock.Right);row.Children.Add(dimensions);
+                row.Children.Add(Ui.Label("屏幕 "+((ids==null?i:ids[i])+1)+(rect==plan.Primary?"  ·  主屏":""),14,rect==plan.Primary?"Accent":"Ink"));
+                m.Rows.Children.Add(row);
+            }
+            m.Line();
+            var help=Ui.Label("切换屏幕需重新连接。",12,"Muted");help.Margin=new Thickness(13,5,10,7);m.Rows.Children.Add(help);
+            return;
+        }
         if(page==3){
             m.Reset(home);
             m.Add("\uE72B","画质",home,"当前 · "+Profile.Modes[initialQuality],false,false,true,true);
@@ -311,10 +378,14 @@ public class Session:Window {
         m.Reset();
         m.Add(full?"\uE73F":"\uE740",full?"退出全屏":"进入全屏",()=>SetFull(!full),"Ctrl+Alt+Break");
         m.Line();
+        if(plan!=null){
+            m.Add("\uE7F4","屏幕布局",()=>BuildMenu(m,4,canChange),singleFallback?"远端布局不同":plan.Screens.Length+" 块 · "+plan.Bounds.Width+" × "+plan.Bounds.Height,false,true,true,true);
+        }else{
         m.Add("\uE9A6","仅缩放画面",LockCurrent,"保持布局",P.Resolution!="自动",false,canChange);
         string value=P.Resolution=="自动"?"动态":stableWidth+" × "+stableHeight;
         m.Add("\uE7F4","分辨率",()=>BuildMenu(m,1,canChange),value,false,true,canChange,true);
         m.Add("\uE8A3","缩放",()=>BuildMenu(m,2,canChange),P.Scale==0?"跟随系统":P.Scale+"%",false,true,canChange,true);
+        }
         m.Add("\uE91B","画质",()=>BuildMenu(m,3,canChange),initialQuality==P.Quality?Profile.Modes[P.Quality]:"下次 · "+Profile.Modes[P.Quality],false,true,canChange,true);
         m.Line();
         m.Add("\uE7F4","多显示器",delegate{
@@ -324,6 +395,9 @@ public class Session:Window {
     }
     public void SetFull(bool value){
         if(ending||full==value)return;
+        if(value&&plan!=null&&!testing&&(singleFallback||plan.Topology!=Profile.Layout())){
+            MessageBox.Show(this,"当前布局与连接时不同，请重新选择显示器并连接。","多屏布局");return;
+        }
         if(activeMenu!=null)activeMenu.Close();
         full=value;
         if(full){
@@ -331,27 +405,52 @@ public class Session:Window {
             var handle=new WindowInteropHelper(this).Handle;var screen=Forms.Screen.FromHandle(handle);
             int target=P.SingleScreen();if(target>=0)screen=Forms.Screen.AllScreens[target];
             WindowState=WindowState.Normal;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
-            var r=screen.Bounds;SetWindowPos(handle,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x24);
+            var r=plan==null?screen.Bounds:plan.Bounds;
+            SetWindowPos(handle,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x24);
+            if(plan!=null){
+                // WM_DPICHANGED may have applied a suggested rectangle on the first move.
+                SetWindowPos(handle,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x24);
+                plan.Clip(handle,true);
+            }
             inner.Children.Remove(bar);bar.CornerRadius=new CornerRadius(11);bar.BorderThickness=new Thickness(1);
             floating=new Window{Owner=this,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,ShowInTaskbar=false,ShowActivated=false,Background=Brushes.Transparent,Content=bar,Height=44,Width=Math.Min(780,Math.Max(430,ActualWidth-30)),Opacity=testing?0:.97};
             pin.Visibility=Visibility.Visible;expand.Content=Ui.Glyph("\uE73F",15);
             UpdateLayout();PlaceBar();floating.Show();PlaceBar();lastOver=DateTime.Now;timer.Start();
         }else{
+            if(plan!=null)plan.Clip(new WindowInteropHelper(this).Handle,false);
             timer.Stop();floating.Content=null;floating.Close();floating=null;
             pin.Visibility=Visibility.Collapsed;bar.CornerRadius=new CornerRadius(0);bar.BorderThickness=new Thickness(0,0,0,1);inner.Children.Insert(0,bar);
             expand.Content=Ui.Glyph("\uE740",15);WindowStyle=WindowStyle.SingleBorderWindow;ResizeMode=ResizeMode.CanResize;
             Left=saved.X;Top=saved.Y;Width=saved.Width;Height=saved.Height;WindowState=prevState;
         }
+        if(plan!=null&&ready){
+            try{Surface.Client.FullScreen=full;}catch(COMException){if(!logged)throw;}
+            FitLocal();
+        }
         if(ready){if(!testing)Surface.Focus();QueueResize();}
     }
     void PlaceBar(){
         if(floating==null)return;
+        if(plan!=null){
+            var handle=new WindowInteropHelper(floating).Handle;Box b;
+            if(handle==IntPtr.Zero){
+                var at=PointFromScreen(new Point(plan.Primary.Left,plan.Primary.Top));
+                floating.Left=Left+at.X;floating.Top=Top+at.Y+7;return;
+            }
+            if(GetWindowRect(handle,out b)){
+                int w=Math.Min(plan.Primary.Width,b.Right-b.Left);
+                SetWindowPos(handle,IntPtr.Zero,plan.BarLeft(w,posX),plan.Primary.Top+7,w,b.Bottom-b.Top,0x14);
+            }
+            return;
+        }
         floating.Left=Left+(ActualWidth-floating.Width)*posX;floating.Top=Top+7;
     }
     void AutoHide(){
         if(floating==null||WindowState==WindowState.Minimized)return;
         var p=Forms.Cursor.Position;var mouse=PointFromScreen(new Point(p.X,p.Y));
-        if((mouse.Y>=0&&mouse.Y<=9&&mouse.X>=0&&mouse.X<ActualWidth)||floating.IsMouseOver||menuOpen||pinned)lastOver=DateTime.Now;
+        bool edge=plan==null?(mouse.Y>=0&&mouse.Y<=9&&mouse.X>=0&&mouse.X<ActualWidth):
+            (p.Y>=plan.Primary.Top&&p.Y<plan.Primary.Top+14&&p.X>=plan.Primary.Left&&p.X<plan.Primary.Right);
+        if(edge||floating.IsMouseOver||menuOpen||pinned)lastOver=DateTime.Now;
         bool visible=(DateTime.Now-lastOver).TotalSeconds<2.3;
         if(visible&&!floating.IsVisible){PlaceBar();floating.Show();}
         else if(!visible&&floating.IsVisible){floating.Hide();if(IsActive)Surface.Focus();}

@@ -33,7 +33,8 @@ public class Profile {
     public override string ToString(){return Endpoint;}
     public Profile Copy(){return (Profile)MemberwiseClone();}
     public static bool Multi(int mode,int count,int screens){return screens>1&&(mode==1||(mode==2&&count>1));}
-    public bool UseSystem {get{return SystemClient||Multi(Display,Ids(Monitors).Length,Screen.AllScreens.Length);}}
+    public bool UseSystem {get{return SystemClient;}}
+    public bool MultiScreen {get{return Multi(Display,Display==2?Ids(Monitors).Length:0,Screen.AllScreens.Length);}}
     public int SingleScreen(){
         if(Display==2){
             int[] ids=Ids(Monitors);
@@ -91,13 +92,16 @@ public class Profile {
         return s.Split(',').Select(int.Parse).Distinct().ToArray();
     }
     public static string Layout(){return string.Join(";",Screen.AllScreens.Select(s=>s.DeviceName+" "+s.Bounds.ToString()));}
+    internal static bool Adjacent(Rectangle a,Rectangle b){
+        return ((a.Left==b.Right||a.Right==b.Left)&&Math.Min(a.Bottom,b.Bottom)>Math.Max(a.Top,b.Top))||
+               ((a.Top==b.Bottom||a.Bottom==b.Top)&&Math.Min(a.Right,b.Right)>Math.Max(a.Left,b.Left));
+    }
     public static bool Contiguous(int[] ids){
         var screens=Screen.AllScreens;
         if(ids.Length<1||ids.Any(n=>n<0||n>=screens.Length))return false;
         var visited=new HashSet<int>{ids[0]};
         for(int i=0;i<ids.Length;i++)foreach(int id in ids){
-            var r=screens[id].Bounds;r.Inflate(1,1);
-            if(visited.Any(other=>r.IntersectsWith(screens[other].Bounds)))visited.Add(id);
+            if(visited.Any(other=>Adjacent(screens[id].Bounds,screens[other].Bounds)))visited.Add(id);
         }
         return visited.Count==ids.Length;
     }

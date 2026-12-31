@@ -135,7 +135,7 @@ public static class Checks {
         Login.ApplyName(c,@".\Example");Check(c.Domain=="."&&c.UserName=="Example","local account");
         Login.ApplyName(c,@"MicrosoftAccount\test@example.com");Check(c.Domain=="MicrosoftAccount"&&c.UserName=="test@example.com","explicit MicrosoftAccount");
         Check(!Profile.Multi(2,1,1)&&!Profile.Multi(1,0,1)&&!Profile.Multi(2,1,3),"single screen remains embedded");
-        Check(Profile.Multi(2,2,3)&&Profile.Multi(1,0,2),"only multiple monitors require native client");
+        Check(Profile.Multi(2,2,3)&&Profile.Multi(1,0,2),"multi display is recognized independently of system mode");
         Check(!c.AdvancedSettings9.DisplayConnectionBar&&c.AdvancedSettings9.ContainerHandledFullScreen!=0,"no system bar. Actual values "+c.AdvancedSettings9.DisplayConnectionBar+" / "+c.AdvancedSettings9.ContainerHandledFullScreen);
         s.SetFull(true);Flush();Check(s.BarWindow!=null&&s.BarWindow.IsVisible&&s.WindowStyle==WindowStyle.None,"fullscreen toolbar");
         CheckCover(s,"fullscreen");
@@ -216,6 +216,45 @@ public static class Checks {
             Check(client.ColorDepth==preset.ColorBits&&adv.NetworkConnectionType==preset.ConnectionType,"quality ActiveX "+mode+" "+client.ColorDepth+" / "+adv.NetworkConnectionType);
             Check(adv.PerformanceFlags==preset.Effects,"effects ActiveX "+mode+" "+adv.PerformanceFlags);
             checkSession.Close();Flush();
+        }
+        var displays=new[]{new System.Drawing.Rectangle(0,0,1920,1080),new System.Drawing.Rectangle(-1280,0,1280,1024),new System.Drawing.Rectangle(0,-1200,1920,1200)};
+        var allScreens=new MonitorPlan(displays,0,null,Profile.Layout());
+        Check(allScreens.Bounds==new System.Drawing.Rectangle(-1280,-1200,3200,2280)&&allScreens.Primary==displays[0],"L shaped monitor union and primary");
+        Check(allScreens.BarLeft(900,.5)==510,"primary screen toolbar centered");
+        var two=new MonitorPlan(displays,0,new[]{1,0},Profile.Layout());
+        Check(two.Primary==displays[1]&&two.Bounds.Width==3200&&two.Selection=="1,0","selected monitor order");
+        Check(two.BarLeft(780,0)==-1280&&two.BarLeft(780,1)==-780,"toolbar entirely on selected left screen");
+        Check(Profile.Adjacent(displays[0],displays[1])&&Profile.Adjacent(displays[0],displays[2])&&!Profile.Adjacent(displays[1],displays[2]),"reject corner-only contact");
+        var vertical=new MonitorPlan(displays,0,new[]{2,0},Profile.Layout());
+        Check(vertical.Bounds.Top==-1200&&vertical.Bounds.Height==2280&&vertical.Primary==displays[2],"vertical monitors");
+        bool tooLarge=false;try{new MonitorPlan(new[]{new System.Drawing.Rectangle(0,0,5200,1080),new System.Drawing.Rectangle(5200,0,4000,1080)},0,null,"");}catch(InvalidOperationException){tooLarge=true;}
+        Check(tooLarge,"monitor width limit");
+        foreach(var layout in new[]{allScreens,two}){
+            var mp=new Profile{Host="studio.example.com",User="Studio",Display=layout.Selection==null?1:2,Monitors=layout.Selection??"",Resolution="自动",DynamicOptIn=true,Quality=1};
+            Check(!mp.UseSystem,"embedded route for multi");
+            var ms=new Session(l,mp,true,layout){Opacity=0,ShowActivated=false,ShowInTaskbar=false};
+            ms.Show();Flush();if(ms.TestFailure!=null)throw new Exception("multi setup",ms.TestFailure);
+            var client=ms.Surface.Client;
+            Check(ms.Surface.Security.UseMultimon&&client.Connected==0&&client.UserName=="Studio","real multimon flag and embedded login");
+            Check(ms.BarWindow!=null&&client.AdvancedSettings9.ContainerHandledFullScreen!=0&&!client.AdvancedSettings9.DisplayConnectionBar,"app handles multi toolbar");
+            Check(ms.StableWidth==layout.Bounds.Width&&ms.StableHeight==layout.Bounds.Height&&client.DesktopWidth==layout.Bounds.Width&&client.DesktopHeight==layout.Bounds.Height,"multi desktop dimensions");
+            var menu=new Flyout(l.W,325);ms.BuildMenu(menu,0,true);
+            var labels=menu.Rows.Children.OfType<System.Windows.Controls.Button>().Select(b=>(string)b.Tag).ToArray();
+            Check(labels.Contains("屏幕布局")&&labels.Contains("画质")&&!labels.Contains("分辨率")&&!labels.Contains("缩放"),"keep multi geometry during quality changes");
+            var body=(System.Windows.Controls.Grid)menu.Card.Parent;menu.ReleasePreview();
+            if(layout.Selection!=null){
+                var preview=new Window{Content=body,ShowInTaskbar=false,Opacity=0,ShowActivated=false,ResizeMode=ResizeMode.NoResize,WindowStyle=WindowStyle.None,SizeToContent=SizeToContent.WidthAndHeight};
+                preview.Show();Flush();Shot(preview,"multi-menu");
+                Click(menu.Rows.Children.OfType<System.Windows.Controls.Button>().First(b=>(string)b.Tag=="屏幕布局"));
+                Check(menu.Rows.Children.OfType<System.Windows.Controls.DockPanel>().Count()==2,"two monitor layout rows");
+                Shot(preview,"multi-layout");
+                Click(menu.Rows.Children.OfType<System.Windows.Controls.Button>().First());
+                Check(menu.Back==null,"multi menu back");preview.Content=null;preview.Close();Flush();
+            }
+            ms.SetFull(false);Flush();ms.Width=780;ms.Height=540;Flush();
+            Check(ms.BarWindow==null&&ms.Surface.Security.UseMultimon&&client.DesktopWidth==layout.Bounds.Width,"windowed multi remains stable");
+            ms.SetFull(true);Flush();Check(ms.BarWindow!=null&&ms.Surface.Security.UseMultimon,"return multi full");
+            ms.Close();Flush();
         }
         l.W.Close();Settings.Clear();Application.Current.Shutdown();
         File.WriteAllText("test-ok.txt",count+" tests passed. No network connection.",Encoding.UTF8);
