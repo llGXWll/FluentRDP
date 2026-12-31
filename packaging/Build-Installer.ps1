@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $Executable).Path
 if ([Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString() -ne '1.4.0.0') {
-    throw 'This installer requires FluentRDP 1.4 Preview.'
+    throw 'This installer requires FluentRDP 1.4.'
 }
 $out = (New-Item -ItemType Directory -Force -Path $OutputDir).FullName
 $temp = (New-Item -ItemType Directory -Path (Join-Path $out ([guid]::NewGuid().ToString('N')))).FullName
@@ -19,7 +19,7 @@ try {
     $rtf = ($rtf -replace '\r?\n\r?\n','\par\par ') -replace '\r?\n',' '
     $path = Join-Path $temp 'License.rtf'
     [IO.File]::WriteAllText($path, ('{\rtf1\ansi{\fonttbl{\f0 Segoe UI;}}\f0\fs19 ' + $rtf + '}'), [Text.Encoding]::ASCII)
-    $msi = Join-Path $out 'FluentRDP-1.4-preview-x64.msi'
+    $msi = Join-Path $out 'FluentRDP-1.4-x64.msi'
     $build = @('build', 'packaging\FluentRDP.wxs', '-arch', 'x64', '-culture', 'zh-CN',
                '-ext', $UIExtension, '-d', "Executable=$exe", '-d', "LicenseRtf=$path",
                '-intermediateFolder', $temp, '-pdbtype', 'none', '-o', $msi)
