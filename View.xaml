@@ -1,0 +1,99 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="远程桌面连接  ·  FluentRDP 1.3.1" Width="620" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize" AllowDrop="True" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Foreground="{DynamicResource Ink}" Background="{DynamicResource Back}">
+ <Window.Resources>
+  <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style TargetType="TextBox"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="CaretBrush" Value="{DynamicResource Ink}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI"/><Setter Property="FontSize" Value="16"/><Setter Property="Padding" Value="0"/></Style>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="BorderBrush" Value="{DynamicResource Edge}"/><Setter Property="Padding" Value="15,6"/><Setter Property="MinHeight" Value="33"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="B" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="5"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+     <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="B" Property="Opacity" Value=".88"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value=".62"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value=".44"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Plain" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Padding" Value="7,4"/></Style>
+  <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Margin" Value="0,6"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value>
+   <ControlTemplate TargetType="CheckBox"><StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="26"><Border x:Name="Box" Background="Transparent" BorderBrush="{DynamicResource Muted}" BorderThickness="1" CornerRadius="4" Width="18" Height="18"><TextBlock x:Name="Mark" Text="&#xE73E;" Foreground="{DynamicResource OnAccent}" FontSize="12" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Visibility="Hidden" HorizontalAlignment="Center"/></Border><ContentPresenter Margin="9,0,0,0" VerticalAlignment="Center"/></StackPanel>
+    <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="FlyItem" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Backplate" CornerRadius="6" Background="Transparent" Padding="8,0" MinHeight="35"><ContentPresenter VerticalAlignment="Center"/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Backplate" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Backplate" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Backplate" Property="Opacity" Value=".67"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Backplate" Property="Opacity" Value=".5"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="10,6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" CornerRadius="4" Margin="2,1" Padding="{TemplateBinding Padding}" Background="Transparent"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Back}"/></Trigger><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource OnAccent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="ComboBox"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="MinHeight" Value="32"/><Setter Property="Padding" Value="11,4"/><Setter Property="Template"><Setter.Value>
+   <ControlTemplate TargetType="ComboBox"><Grid>
+    <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+     <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="5"><TextBlock VerticalAlignment="Center" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource Ink}" HorizontalAlignment="Right" Margin="0,0,11,0" FontSize="12"/></Border></ControlTemplate></ToggleButton.Template>
+    </ToggleButton>
+    <ContentPresenter x:Name="Show" Content="{TemplateBinding SelectionBoxItem}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,2,28,2"/>
+    <TextBox x:Name="PART_EditableTextBox" Margin="8,1,28,1" FontSize="14" Visibility="Hidden" Foreground="{DynamicResource Ink}" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Padding="0" CaretBrush="{DynamicResource Ink}"/>
+    <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False" PopupAnimation="Fade">
+      <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="6" Padding="2" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}">
+       <ScrollViewer MaxHeight="260"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer></Border>
+    </Popup></Grid>
+    <ControlTemplate.Triggers><Trigger Property="IsEditable" Value="True"><Setter TargetName="Show" Property="Visibility" Value="Hidden"/><Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="Field" TargetType="Border"><Setter Property="CornerRadius" Value="6"/><Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="BorderBrush" Value="{DynamicResource Edge}"/><Setter Property="BorderThickness" Value="1,1,1,1.5"/><Setter Property="Height" Value="38"/><Setter Property="Margin" Value="0,7,0,13"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter Property="BorderThickness" Value="1,1,1,2"/></Trigger></Style.Triggers></Style>
+ </Window.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Bottom" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0" Padding="19,15,25,15">
+   <DockPanel>
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+     <Button x:Name="Go" FontWeight="SemiBold" Content="连接" Width="108" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="Transparent" IsDefault="True"/>
+     <Button x:Name="Cancel" Content="取消" Width="92" Margin="9,0,0,0" IsCancel="True"/>
+    </StackPanel>
+    <Button x:Name="More" HorizontalAlignment="Left" Style="{StaticResource Plain}"><StackPanel Orientation="Horizontal"><TextBlock x:Name="MoreText" Text="显示选项"/><TextBlock x:Name="Arrow" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="10,0,0,0" Text="&#xE70D;"/></StackPanel></Button>
+   </DockPanel>
+  </Border>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+   <StackPanel>
+    <Grid x:Name="Hero" Height="134" ClipToBounds="True">
+     <Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="{DynamicResource Sky1}"/><GradientStop Color="{DynamicResource Sky2}" Offset="1"/></LinearGradientBrush></Grid.Background>
+     <Path Data="M0,110 C200,97 320,30 510,70 Q560,90 630,45 L630,159 L0,159 Z" Fill="#15FFFFFF" Stretch="Fill" VerticalAlignment="Bottom" Height="68"/>
+     <Path Data="M0,110 C260,154 450,5 630,65 L630,159 L0,159 Z" Fill="#110658E7" Stretch="Fill" VerticalAlignment="Bottom" Height="52"/>
+     <StackPanel VerticalAlignment="Center" Margin="30,0,0,0"><TextBlock x:Name="Heading" Text="连接到电脑" FontSize="30" FontWeight="Bold"/><TextBlock x:Name="Sub" FontSize="14" Foreground="{DynamicResource Muted}" Margin="1,7,0,0" TextTrimming="CharacterEllipsis" Width="334" HorizontalAlignment="Left" Text="输入远程电脑的名称或 IP 地址"/></StackPanel>
+     <Viewbox Margin="0,10,27,10" HorizontalAlignment="Right">
+      <Canvas Width="210" Height="114">
+       <Canvas.Resources>
+        <LinearGradientBrush x:Key="Blue" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#50C6FF"/><GradientStop Color="#087BFF" Offset=".45"/><GradientStop Color="#173DDF" Offset="1"/></LinearGradientBrush>
+        <LinearGradientBrush x:Key="Silver" StartPoint="0,0" EndPoint=".35,1"><GradientStop Color="#FFFFFF"/><GradientStop Color="#C5D9FF" Offset=".5"/><GradientStop Color="#91ABEB" Offset="1"/></LinearGradientBrush>
+       </Canvas.Resources>
+       <Path Data="M108,30 Q164,15 174,61" Stroke="#267BF7" StrokeThickness="4.5" StrokeDashArray=".1,2.3" StrokeDashCap="Round" />
+       <Ellipse Width="181" Height="9" Canvas.Left="16" Canvas.Top="99" Fill="#353453C3"><Ellipse.Effect><BlurEffect Radius="6"/></Ellipse.Effect></Ellipse>
+       <Path Data="M51,78 L73,78 77,98 47,98Z" Fill="{StaticResource Silver}"/>
+       <Rectangle Canvas.Left="36" Canvas.Top="97" Width="53" Height="4" RadiusX="2" RadiusY="2" Fill="{StaticResource Silver}"/>
+       <Rectangle Canvas.Left="4" Canvas.Top="12" Width="117" Height="74" RadiusX="7" RadiusY="7" Fill="{StaticResource Silver}" Stroke="#A9C5F7"/>
+       <Rectangle Canvas.Left="9" Canvas.Top="17" Width="107" Height="61" RadiusX="3" RadiusY="3" Fill="{StaticResource Blue}"/>
+       <Path Data="M10,74 Q69,70 116,24 L116,75 Q116,78 113,78 L12,78Z" Fill="#241C30D3"/>
+       <Path Data="M128,48 Q129,44 133,44 L195,44 Q200,44 199,49 L190,99 118,99Z" Fill="{StaticResource Silver}" Stroke="#ADC4F4"/>
+       <Path Data="M132,49 L195,49 187,94 123,94Z" Fill="{StaticResource Blue}"/>
+       <Path Data="M98,98 L194,98 Q194,105 186,105 L107,105 Q99,105 98,98" Fill="{StaticResource Silver}"/>
+      </Canvas>
+     </Viewbox>
+    </Grid>
+    <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="20,7,20,2" Visibility="Collapsed"/>
+    <StackPanel x:Name="General" Margin="30,17,30,7">
+      <TextBlock FontWeight="SemiBold" Text="计算机"/>
+      <Border Style="{StaticResource Field}"><DockPanel>
+       <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7F4;" FontSize="17" Margin="13,0,10,0"/>
+       <Button x:Name="History" Style="{StaticResource Plain}" DockPanel.Dock="Right" Margin="0,0,2,0" ToolTip="最近连接" Width="35" FontSize="12" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE70D;"/>
+       <TextBox x:Name="Host" MaxLength="320" ToolTip="计算机名、IPv4、IPv6 或 [IPv6]:端口"/>
+      </DockPanel></Border>
+      <TextBlock FontWeight="SemiBold" Text="用户名"/>
+      <Border Style="{StaticResource Field}"><DockPanel>
+       <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE77B;" FontSize="17" Margin="13,0,10,0"/>
+       <TextBox x:Name="User" MaxLength="200" Margin="0,0,9,0" ToolTip="可留空，连接时由 Windows 询问凭据"/>
+      </DockPanel></Border>
+      <StackPanel x:Name="GeneralMore" Visibility="Collapsed"/>
+    </StackPanel>
+    <StackPanel x:Name="Panel" Margin="21,10,21,15" Visibility="Collapsed"/>
+    <TextBlock x:Name="Route" FontSize="12" Foreground="{DynamicResource Accent}" Margin="30,0,22,10" TextWrapping="Wrap" Text="内嵌连接  ·  FluentRDP 工具栏"/>
+    <TextBlock x:Name="Status" Margin="29,0,25,12" FontSize="13" Foreground="{DynamicResource Muted}" Visibility="Collapsed" TextWrapping="Wrap"/>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
+</Window>

@@ -1,0 +1,31 @@
+# Build products and IDE settings
+*.exe
+*.dll
+*.pdb
+*.zip
+.vs/
+.idea/
+bin/
+obj/
+*.user
+*.suo
+
+# Test runs
+/qa-*/
+/preview-*.png
+/loop-report.txt
+/test-ok.txt
+/test-error.txt
+
+# Local sessions and secrets
+*.rdp
+profiles.xml*
+*.log
+*.tmp
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+Thumbs.db
+Desktop.ini
