@@ -3,6 +3,9 @@
 *.dll
 *.pdb
 *.zip
+*.msi
+*.wixpdb
+/dist/
 .vs/
 .idea/
 bin/

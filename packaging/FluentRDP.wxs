@@ -1,0 +1,31 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="FluentRDP" Manufacturer="llGXWll" Version="1.3.1"
+           UpgradeCode="6ebae35b-e09e-4686-8c11-a14f7959af25"
+           Language="2052" Codepage="936" Scope="perUser" InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of FluentRDP is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="FluentRDP.ico" SourceFile="App.ico" />
+    <Property Id="ARPPRODUCTICON" Value="FluentRDP.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/llGXWll/FluentRDP" />
+    <StandardDirectory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="FluentRDP.Client">
+          <Component Id="ProgramFilesUser" Guid="523368d3-a867-48a9-9327-06de5595c625" Bitness="always64">
+            <RegistryValue Root="HKCU" Key="Software\FluentRDP\Installer" Name="InstallDir"
+                           Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+            <File Id="AppExe" Source="$(var.Executable)" Name="FluentRDP.exe" />
+            <File Id="License" Source="LICENSE" Name="LICENSE.txt" />
+            <File Id="Guide" Source="使用说明.md" Name="Guide.zh-CN.md" />
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="FluentRDP"
+                      Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="FluentRDP.ico" />
+            <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+          </Component>
+        </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Main" Title="FluentRDP" Level="1">
+      <ComponentRef Id="ProgramFilesUser" />
+    </Feature>
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+  </Package>
+</Wix>

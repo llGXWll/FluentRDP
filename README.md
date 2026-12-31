@@ -12,12 +12,14 @@ FluentRDP 在 Windows 自带的 RDP 控件上提供中文连接界面、全屏�
 
 ## 快速开始
 
-1. 按下方步骤编译并运行 `FluentRDP.exe`。程序无需安装，不替换系统的 `mstsc.exe`。
+1. 从 [GitHub Releases](https://github.com/llGXWll/FluentRDP/releases/latest) 下载 Windows x64 安装包或免安装版，也可以按下方步骤从源码构建。安装版会创建开始菜单快捷方式，免安装版请解压后运行 `FluentRDP.exe`。两者都不会替换系统的 `mstsc.exe`。
 2. 输入计算机名、域名、IPv4 或 IPv6 地址，也可以拖入已有的 `.rdp` 文件。带自定义端口的 IPv6 地址写作 `[2001:db8::1]:43389`。
 3. 在「显示选项 → 显示」中设置分辨率、缩放、画质和显示器。单屏默认使用内嵌客户端，跨多屏时会先询问是否使用系统 MSTSC。
 4. 核对目标和用户名，再点击「连接」。遇到证书警告时，请通过可信渠道核实证书指纹。
 
 详见[使用说明](使用说明.md)和[显示设置截图](docs/display.png)。
+
+发布包未做数字签名。可运行 `Get-FileHash .\FluentRDP-1.3.1-x64.msi -Algorithm SHA256` 与发布页的 `SHA256SUMS.txt` 核对。安装版仅供当前用户使用，可在 Windows「设置 → 应用 → 已安装的应用」卸载，默认保留连接记录。
 
 ## 连接中的显示设置
 
