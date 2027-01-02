@@ -130,17 +130,23 @@ public partial class Session:Window {
             }
         };
         Closing+=(o,e)=>{
-            if(!testing&&!ending&&logged&&MessageBox.Show(this,"要断开当前远程连接吗？","远程桌面连接",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){e.Cancel=true;return;}
-            ending=true;resize.Stop();timer.Stop();if(activeMenu!=null)activeMenu.Close();
+            if(!testing&&!ending&&logged&&reconnect==null&&MessageBox.Show(this,"要断开当前远程连接吗？","远程桌面连接",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){e.Cancel=true;return;}
+            ending=true;ClearReconnect();resize.Stop();timer.Stop();if(activeMenu!=null)activeMenu.Close();
             if(floating!=null){floating.Content=null;floating.Close();floating=null;}
-            try{Surface.Detach();if(Surface.Client.Connected!=0)Surface.Client.Disconnect();}catch{}
+            try{Surface.Detach();}catch{}
+            try{Surface.Client.Disconnect();}catch(COMException){}
             try{Surface.Security.ResetPassword();}catch{}
         };
         Closed+=delegate{
             try{holder.Dispose();}catch{}
             if(!testing){parent.W.Show();parent.W.Activate();}
         };
-        StateChanged+=delegate{if(full&&floating!=null&&WindowState!=WindowState.Minimized){PlaceBar();lastOver=DateTime.Now;}};
+        StateChanged+=delegate{
+            if(reconnect!=null&&WindowState!=WindowState.Minimized){
+                if(!reconnect.IsVisible)reconnect.Show();
+                PositionReconnect();
+            }
+            if(full&&floating!=null&&WindowState!=WindowState.Minimized){PlaceBar();lastOver=DateTime.Now;}};
         PreviewKeyDown+=(o,e)=>{if((e.Key==Key.Pause||e.Key==Key.Cancel)&&(Keyboard.Modifiers&(ModifierKeys.Control|ModifierKeys.Alt))==(ModifierKeys.Control|ModifierKeys.Alt)){e.Handled=true;SetFull(!full);}};
     }
     IntPtr DisplayMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){
@@ -163,18 +169,18 @@ public partial class Session:Window {
         Surface.On(10,new Action<int>(err=>Later(()=>Fail("远程桌面错误 "+err))));
         Surface.On(14,new Action(()=>Later(()=>WindowState=WindowState.Minimized)));
         Surface.On(32,new Action<uint,int,int>((quality,speed,latency)=>Later(delegate{
-            if(!logged)return;
+            if(!logged||reconnect!=null)return;
             metric.Text=latency>0&&latency<60000?latency+" ms":"已连接";
             metric.ToolTip="RDP 网络质量  "+(quality>=1&&quality<=4?quality+"/4":"—")+(speed>0?"\n带宽估计  "+speed+" Kbps":"");
         })));
         Surface.On(12,new Action<int,int>((w,h)=>Later(SyncSampling)));
-        Surface.On(33,new Action(()=>Later(()=>{lastW=0;QueueResize();})));
+
         c.Server=P.Host;
         P.VerifyUser();
         c.ColorDepth=P.ColorBits;c.ConnectingText="";c.DisconnectedText="";
         var adv=c.AdvancedSettings9;
         adv.RDPPort=P.Port;adv.AuthenticationLevel=2;adv.EnableCredSspSupport=true;
-        adv.EnableAutoReconnect=true;adv.DisplayConnectionBar=false;adv.ContainerHandledFullScreen=1;
+        adv.EnableAutoReconnect=true;RegisterReconnect();adv.DisplayConnectionBar=false;adv.ContainerHandledFullScreen=1;
         adv.RedirectClipboard=P.Clipboard;adv.RedirectDrives=false;adv.RedirectPrinters=false;
         adv.RedirectSmartCards=false;adv.RedirectPorts=false;adv.RedirectDevices=false;
         adv.AudioCaptureRedirectionMode=P.Microphone;adv.AudioRedirectionMode=(uint)P.Sound;
@@ -260,6 +266,7 @@ public partial class Session:Window {
         LoginCover.Hide();Surface.Invalidate(true);
     }
     void LoggedIn(){
+        ClearReconnect();
         if(plan!=null){
             try{
                 int count=(int)Surface.Security.RemoteMonitorCount;
@@ -288,7 +295,7 @@ public partial class Session:Window {
         Fail("连接已断开（"+code+"）  "+msg);
     }
     void Fail(string message){parent.Status(message,true);ending=true;Close();}
-    void QueueResize(){if(plan!=null||P.Resolution!="自动"||!ready||!logged||ending||WindowState==WindowState.Minimized)return;resize.Stop();resize.Start();}
+    void QueueResize(){if(reconnect!=null||plan!=null||P.Resolution!="自动"||!ready||!logged||ending||WindowState==WindowState.Minimized)return;resize.Stop();resize.Start();}
     bool RefreshDisplay(bool manual){
         if(plan!=null||!logged||ending||WindowState==WindowState.Minimized)return false;
         var d=Pixels();
@@ -358,6 +365,7 @@ public partial class Session:Window {
         };d.Children.Add(address);return wrap;
     }
     void ShowMenu(){
+        if(reconnect!=null){reconnect.Activate();return;}
         OpenToolbarMenu(displayButton,displayChevron,m=>BuildMenu(m,0,logged));
     }
     internal void BuildMenu(Flyout m,int page,bool canChange){
@@ -459,6 +467,7 @@ public partial class Session:Window {
             try{Surface.Client.FullScreen=full;}catch(COMException){if(!logged)throw;}
             FitLocal();
         }
+        PositionReconnect();
         if(ready){SyncSampling();if(!testing)Surface.Focus();QueueResize();}
     }
     void PlaceBar(){

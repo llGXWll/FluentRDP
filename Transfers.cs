@@ -12,7 +12,7 @@ public partial class Session {
     TextBlock fileChevron;
     Button menuOwner;
     void AddFileButton(StackPanel right){
-        FileButton=Ui.Btn("",()=>OpenToolbarMenu(FileButton,fileChevron,m=>BuildFileMenu(m,logged,P.Clipboard)));
+        FileButton=Ui.Btn("",()=>OpenToolbarMenu(FileButton,fileChevron,m=>BuildFileMenu(m,logged&&reconnect==null,P.Clipboard)));
         FileButton.Style=(Style)parent.W.Resources["Plain"];
         FileButton.ToolTip="文件传输";
         System.Windows.Automation.AutomationProperties.SetName(FileButton,"文件传输");
@@ -71,7 +71,7 @@ public partial class Session {
         if(list.Count==0)throw new IOException("请选择文件。");
         return list;
     }
-    bool CanTransfer(){return !ending&&logged&&P.Clipboard;}
+    bool CanTransfer(){return !ending&&logged&&reconnect==null&&P.Clipboard;}
     void PickFiles(bool folder){
         if(!CanTransfer())return;
         try{

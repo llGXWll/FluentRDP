@@ -18,7 +18,7 @@ using Forms=System.Windows.Forms;
 using System.Globalization;
 [assembly:AssemblyTitle("FluentRDP")]
 [assembly:AssemblyDescription("Windows 远程桌面客户端")]
-[assembly:AssemblyVersion("1.4.3.0")]
+[assembly:AssemblyVersion("1.4.4.0")]
 namespace FluentDesk {
 public static class Entry {
     [STAThread] public static int Main(string[] args){
@@ -250,7 +250,7 @@ public sealed class Launcher {
         }else if(index==3){
             native.Margin=new Thickness(6,5,0,4);panel.Children.Add(native);
             nativeInfo=Ui.Label("",13,"Muted");nativeInfo.Margin=new Thickness(6,4,8,10);nativeInfo.TextWrapping=TextWrapping.Wrap;panel.Children.Add(nativeInfo);Route();
-            Hint("FluentRDP  1.4.3   ·   界面跟随 Windows 深浅色设置");
+            Hint("FluentRDP  1.4.4   ·   界面跟随 Windows 深浅色设置");
         }
         W.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate{
             if(!W.IsVisible)return;var s=Forms.Screen.FromHandle(new WindowInteropHelper(W).Handle);
