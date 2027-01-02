@@ -26,7 +26,8 @@ public class Profile {
         set{Picture=value>=0&&value<Modes.Length?value:0;Fast=Picture!=3;}
     }
     public int ColorBits{get{return Quality==3?16:32;}}
-    public int ConnectionType{get{return Quality==1?6:Quality==2?4:Quality==3?1:7;}}
+    public bool Adaptive{get{return Quality==0||Quality==1;}}
+    public int ConnectionType{get{return Adaptive?7:Quality==2?4:1;}}
     public int Effects{get{return Quality==1?0x180:Quality==2?0x87:Quality==3?0x0f:0;}}
     public string Address { get { return Host.Contains(":") ? "["+Host+"]" : Host; } }
     public string Endpoint { get { return Address+(Port==3389?"":":"+Port); } }
@@ -125,7 +126,7 @@ public class Profile {
         if(Scale>=100&&Scale<=300){b.AppendLine("desktopscalefactor:i:"+Scale);b.AppendLine("devicescalefactor:i:100");}
         b.AppendLine("redirectclipboard:i:"+(Clipboard?1:0));b.AppendLine("audiomode:i:"+Math.Max(0,Math.Min(2,Sound)));
         b.AppendLine("audiocapturemode:i:"+(Microphone?1:0));
-        int auto=Quality==0?1:0;
+        int auto=Adaptive?1:0;
         b.AppendLine("connection type:i:"+ConnectionType);b.AppendLine("networkautodetect:i:"+auto);b.AppendLine("bandwidthautodetect:i:"+auto);
         b.AppendLine("session bpp:i:"+ColorBits);
         if(Quality!=0){
@@ -159,7 +160,7 @@ public class Profile {
         }
         p.Scale=num("desktopscalefactor",0);p.Sound=Math.Max(0,Math.Min(2,num("audiomode",0)));
         int type=num("connection type",7);
-        p.Quality=type==6?1:type==4?2:type==1?3:0;
+        p.Quality=type==6||(type==7&&num("allow font smoothing",0)==1&&num("allow desktop composition",0)==1)?1:type==4?2:type==1?3:0;
         return p;
     }
 }

@@ -10,6 +10,10 @@ FluentRDP 在 Windows 自带的 RDP 控件上提供中文连接界面、全屏�
   <img src="docs/dark.png" width="48%" alt="深色连接窗口">
 </p>
 
+## 1.4.2 更新
+
+修复单屏全屏时可能少一行像素的问题。保持布局或固定分辨率下，显示区域与远端像素尺寸一致时按 1:1 显示，退出全屏后恢复窗口缩放。高清优先支持自动检测带宽。内置客户端会尝试启用硬件解码和 UDP 速率控制，实际效果取决于设备和网络。
+
 ## 快速开始
 
 1. 从 [GitHub Releases](https://github.com/llGXWll/FluentRDP/releases) 下载 Windows x64 安装包或免安装版，也可以按下方步骤从源码构建。安装版会创建开始菜单快捷方式，免安装版请解压后运行 `FluentRDP.exe`。两者都不会替换系统的 `mstsc.exe`。
@@ -19,7 +23,7 @@ FluentRDP 在 Windows 自带的 RDP 控件上提供中文连接界面、全屏�
 
 详见[使用说明](使用说明.md)和[显示设置截图](docs/display.png)。
 
-发布包未做数字签名。可运行 `Get-FileHash .\FluentRDP-1.4-x64.msi -Algorithm SHA256` 与随附的 `SHA256SUMS.txt` 核对。安装版仅供当前用户使用，可在 Windows「设置 → 应用 → 已安装的应用」卸载，默认保留连接记录。
+发布包未做数字签名。可运行 `Get-FileHash .\FluentRDP-1.4.2-x64.msi -Algorithm SHA256` 与随附的 `SHA256SUMS.txt` 核对。安装版仅供当前用户使用，可在 Windows「设置 → 应用 → 已安装的应用」卸载，默认保留连接记录。
 
 ## 连接中的显示设置
 
@@ -54,7 +58,7 @@ if ($test.ExitCode -ne 0) { throw (Get-Content (Join-Path $run.FullName 'test-er
 Get-Content (Join-Path $run.FullName 'test-ok.txt')
 ```
 
-可选的 IPv6 回环测试和构建细节见 [BUILD.md](BUILD.md)。1.4 已通过本地离线自检和回环测试，真实远程登录与多屏体验仍需在目标环境验证。
+可选的 IPv6 回环测试和构建细节见 [BUILD.md](BUILD.md)。1.4.2 已通过本地离线自检和回环测试，真实远程登录与多屏体验仍需在目标环境验证。
 
 ## 隐私和兼容性
 

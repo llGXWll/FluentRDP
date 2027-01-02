@@ -65,7 +65,7 @@ public static class Checks {
             var preset=p.Copy();preset.Quality=i;
             var export=preset.Export();File.WriteAllText(f,export,Encoding.Unicode);
             Check(Profile.Import(f).Quality==i&&export.Contains("session bpp:i:"+preset.ColorBits+"\r\n"),"RDP quality round-trip "+i);
-            Check(export.Contains("networkautodetect:i:"+(i==0?1:0)),"network preset "+i);
+            Check(export.Contains("networkautodetect:i:"+(i<=1?1:0)),"network preset "+i);
             if(i!=0)Check(export.Contains("allow font smoothing:i:"+(i==3?0:1))&&export.Contains("disable wallpaper:i:"+(i==1?0:1)),"effects "+i);
         }
         var l=new Launcher();l.W.ShowInTaskbar=false;l.W.ShowActivated=false;l.W.Opacity=0;l.W.Show();Flush();
@@ -206,15 +206,28 @@ public static class Checks {
         Check(fresh.Resolution=="保持布局"&&fresh.Export().Contains("smart sizing:i:1"),"stable default");
         var stable=new Session(l,fresh,true);stable.ShowActivated=false;stable.ShowInTaskbar=false;stable.Opacity=0;stable.Show();Flush();
         int sw=stable.StableWidth,sh=stable.StableHeight;
+        stable.SetFull(true);Flush();
+        File.WriteAllText("pixel-test.txt","target "+sw+"x"+sh+" control "+stable.Surface.ClientSize+" SmartSizing="+stable.Surface.Client.AdvancedSettings9.SmartSizing);
+        Check(stable.Surface.ClientSize.Width==sw&&stable.Surface.ClientSize.Height==sh,"native fullscreen pixel dimensions");
+        Check(!stable.Surface.Client.AdvancedSettings9.SmartSizing,"native fullscreen sampling");
+        stable.SetFull(false);Flush();
+        Check(stable.Surface.Client.AdvancedSettings9.SmartSizing,"windowed scaling restored");
         stable.Width=740;stable.Height=520;Flush();
         Check(sw>0&&sh>0&&stable.StableWidth==sw&&stable.StableHeight==sh&&stable.Surface.Client.DesktopWidth==sw&&stable.Surface.Client.DesktopHeight==sh,"resize preserves remote size");stable.Close();Flush();
-        foreach(int mode in new[]{1,2,3}){
+        var launchFull=fresh.Copy();launchFull.Full=true;
+        var direct=new Session(l,launchFull,true){Opacity=0,ShowInTaskbar=false,ShowActivated=false};
+        direct.Show();Flush();
+        Check(direct.TestFailure==null&&direct.Surface.ClientSize.Width==sw&&direct.Surface.ClientSize.Height==sh&&!direct.Surface.Client.AdvancedSettings9.SmartSizing,"direct fullscreen 1:1");
+        direct.Close();Flush();
+        foreach(int mode in new[]{0,1,2,3}){
             var preset=fresh.Copy();preset.Quality=mode;
             var checkSession=new Session(l,preset,true){Opacity=0,ShowInTaskbar=false,ShowActivated=false};
             checkSession.Show();Flush();if(checkSession.TestFailure!=null)throw checkSession.TestFailure;
             var client=checkSession.Surface.Client;var adv=client.AdvancedSettings9;
             Check(client.ColorDepth==preset.ColorBits&&adv.NetworkConnectionType==preset.ConnectionType,"quality ActiveX "+mode+" "+client.ColorDepth+" / "+adv.NetworkConnectionType);
-            Check(adv.PerformanceFlags==preset.Effects,"effects ActiveX "+mode+" "+adv.PerformanceFlags);
+            File.AppendAllText("graphics-test.txt",mode+" hardware request="+checkSession.Surface.hardwareRequested+" URCP request="+checkSession.Surface.urcpRequested+Environment.NewLine);
+            Check(preset.Adaptive==(mode<=1)&&(mode>1||adv.NetworkConnectionType==7),"bandwidth "+mode);
+            if(mode!=0)Check(adv.PerformanceFlags==preset.Effects,"effects ActiveX "+mode+" "+adv.PerformanceFlags);
             checkSession.Close();Flush();
         }
         var displays=new[]{new System.Drawing.Rectangle(0,0,1920,1080),new System.Drawing.Rectangle(-1280,0,1280,1024),new System.Drawing.Rectangle(0,-1200,1920,1200)};

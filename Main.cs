@@ -18,7 +18,7 @@ using Forms=System.Windows.Forms;
 using System.Globalization;
 [assembly:AssemblyTitle("FluentRDP")]
 [assembly:AssemblyDescription("Windows 远程桌面客户端")]
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.4.2.0")]
 namespace FluentDesk {
 public static class Entry {
     [STAThread] public static int Main(string[] args){
@@ -128,7 +128,7 @@ public sealed class Launcher {
         var save=Ui.Btn("另存为",SaveFile);save.Margin=new Thickness(8,0,8,0);files.Children.Add(save);
         var forget=Ui.Btn("清空记录",ClearHistory);forget.Style=(Style)W.Resources["Plain"];files.Children.Add(forget);extra.Children.Add(files);
         var note=Ui.Label("内嵌登录使用填写的账号。用户名留空时由 Windows 选择。密码不保存。",12,"Muted");note.Margin=new Thickness(0,7,0,5);extra.Children.Add(note);
-        perf.ToolTip="高清优先保留字体平滑和桌面特效。均衡保留平滑文字，减少动画。\n流畅优先降低色深并减少特效。实际效果取决于远端策略。";
+        perf.ToolTip="高清优先保留字体平滑和桌面特效，自动检测带宽。均衡保留平滑文字，减少动画。\n流畅优先降低色深并减少特效。实际效果取决于远端策略。";
         resolution.IsEditable=true;resolution.IsTextSearchEnabled=false;
         resolution.ToolTip="选择预设，也可输入宽 × 高，例如 1920 × 1200";
         native.Checked+=delegate{Route();};native.Unchecked+=delegate{Route();};
@@ -250,7 +250,7 @@ public sealed class Launcher {
         }else if(index==3){
             native.Margin=new Thickness(6,5,0,4);panel.Children.Add(native);
             nativeInfo=Ui.Label("",13,"Muted");nativeInfo.Margin=new Thickness(6,4,8,10);nativeInfo.TextWrapping=TextWrapping.Wrap;panel.Children.Add(nativeInfo);Route();
-            Hint("FluentRDP  1.4   ·   界面跟随 Windows 深浅色设置");
+            Hint("FluentRDP  1.4.2   ·   界面跟随 Windows 深浅色设置");
         }
         W.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate{
             if(!W.IsVisible)return;var s=Forms.Screen.FromHandle(new WindowInteropHelper(W).Handle);

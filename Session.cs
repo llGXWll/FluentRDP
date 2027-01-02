@@ -36,6 +36,15 @@ public class RdpSurface:Forms.AxHost {
             catch(COMException ex){throw new InvalidOperationException("此系统不支持指定多块屏幕，请改选所有显示器或单屏。",ex);}
         }
     }
+    internal bool TryEnable(string key){
+        object value=true;
+        try{((IMsRdpExtendedSettings)GetOcx()).set_Property(key,ref value);return true;}
+        catch(COMException){return false;}
+        catch(ArgumentException){return false;}
+        catch(InvalidCastException){return false;}
+        catch(NotSupportedException){return false;}
+    }
+    internal bool hardwareRequested,urcpRequested;
     public void SetScale(int scale){
         var opt=(IMsRdpExtendedSettings)GetOcx();
         object factor=(uint)scale;
@@ -69,7 +78,7 @@ public class Session:Window {
     [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr hwnd,out Box rect);
     public Session(Launcher launch,Profile profile,bool test):this(launch,profile,test,MonitorPlan.Current(profile)){}
     internal Session(Launcher launch,Profile profile,bool test,MonitorPlan layout){
-        plan=layout;
+        plan=layout;UseLayoutRounding=true;SnapsToDevicePixels=true;
         parent=launch;P=profile;initialQuality=profile.Quality;testing=test;Title=P.Endpoint+"  ·  FluentRDP";Icon=Ui.Icon();
         Width=Math.Min(1190,SystemParameters.WorkArea.Width*.9);Height=Math.Min(786,SystemParameters.WorkArea.Height*.88);
         WindowStartupLocation=WindowStartupLocation.CenterScreen;MinWidth=520;MinHeight=330;
@@ -85,6 +94,9 @@ public class Session:Window {
         holder.Child=frame;((System.ComponentModel.ISupportInitialize)Surface).EndInit();
         LoginCover.BringToFront();
         holder.SizeChanged+=delegate{QueueResize();};
+        Surface.ClientSizeChanged+=delegate{
+            if(ready&&!ending&&plan==null)Later(SyncSampling);
+        };
         resize.Tick+=delegate{resize.Stop();if(plan==null&&logged&&P.Resolution=="自动")RefreshDisplay(false);};
         timer.Tick+=delegate{AutoHide();};
         SourceInitialized+=delegate{
@@ -155,6 +167,7 @@ public class Session:Window {
             metric.Text=latency>0&&latency<60000?latency+" ms":"已连接";
             metric.ToolTip="RDP 网络质量  "+(quality>=1&&quality<=4?quality+"/4":"—")+(speed>0?"\n带宽估计  "+speed+" Kbps":"");
         })));
+        Surface.On(12,new Action<int,int>((w,h)=>Later(SyncSampling)));
         Surface.On(33,new Action(()=>Later(()=>{lastW=0;QueueResize();})));
         c.Server=P.Host;
         P.VerifyUser();
@@ -166,7 +179,9 @@ public class Session:Window {
         adv.RedirectSmartCards=false;adv.RedirectPorts=false;adv.RedirectDevices=false;
         adv.AudioCaptureRedirectionMode=P.Microphone;adv.AudioRedirectionMode=(uint)P.Sound;
         adv.SmartSizing=true;adv.GrabFocusOnConnect=true;
-        adv.NetworkConnectionType=(uint)P.ConnectionType;adv.BandwidthDetection=P.Quality==0;
+        adv.NetworkConnectionType=(uint)P.ConnectionType;adv.BandwidthDetection=P.Adaptive;
+        Surface.hardwareRequested=Surface.TryEnable("EnableHardwareMode");
+        Surface.urcpRequested=Surface.TryEnable("UseURCP");
         if(P.Quality!=0)adv.PerformanceFlags=P.Effects;
         var security=Surface.Security;
         bool choose=P.User.Length==0;
@@ -196,12 +211,35 @@ public class Session:Window {
     internal static Size Fit(double w,double h,int targetW,int targetH){
         double k=Math.Min(w/targetW,h/targetH);return new Size(targetW*k,targetH*k);
     }
+    // Bypass interpolation only for a verified 1:1 single-screen surface.
+    void SyncSampling(){
+        if(!ready||ending||plan!=null||WindowState==WindowState.Minimized)return;
+        try{
+            var c=Surface.Client;
+            var size=Surface.ClientSize;
+            bool native=full && P.Resolution!="自动" && size.Width>0 && size.Height>0
+                && size.Width==c.DesktopWidth && size.Height==c.DesktopHeight;
+            var adv=c.AdvancedSettings9;
+            if(adv.SmartSizing==native)adv.SmartSizing=!native;
+        }catch(COMException){/* Older controls may reject changes during negotiation. */}
+    }
     void FitLocal(){
         if(holder==null)return;
         if((plan==null&&P.Resolution=="自动")||stableWidth<1||stableHeight<1){
             holder.Width=holder.Height=double.NaN;return;
         }
         if(viewport.ActualWidth<=0||viewport.ActualHeight<=0)return;
+        if(full && plan==null){
+            var source=PresentationSource.FromVisual(this);
+            if(source!=null){
+                var matrix=source.CompositionTarget.TransformToDevice;
+                if(Math.Abs(viewport.ActualWidth*matrix.M11-stableWidth)<1.5 &&
+                   Math.Abs(viewport.ActualHeight*matrix.M22-stableHeight)<1.5){
+                    holder.Width=holder.Height=double.NaN;
+                    return;
+                }
+            }
+        }
         var box=Fit(viewport.ActualWidth,viewport.ActualHeight,stableWidth,stableHeight);
         holder.HorizontalAlignment=HorizontalAlignment.Stretch;holder.VerticalAlignment=VerticalAlignment.Stretch;
         holder.Width=box.Width;holder.Height=box.Height;
@@ -238,7 +276,7 @@ public class Session:Window {
             var remote=Surface.Client;
             if(remote.DesktopWidth>0&&remote.DesktopHeight>0){stableWidth=remote.DesktopWidth;stableHeight=remote.DesktopHeight;FitLocal();}
         }
-        RevealRemote();
+        SyncSampling();RevealRemote();
         logged=true;metric.Text="已连接";parent.Status("");parent.Remember(P);
         if(full){pinned=true;pin.Content=Ui.Glyph("\uE77A",15);lastOver=DateTime.Now;PlaceBar();if(!floating.IsVisible)floating.Show();}
         Surface.Focus();QueueResize();
@@ -350,7 +388,7 @@ public class Session:Window {
             m.Reset(home);
             m.Add("\uE72B","画质",home,"当前 · "+Profile.Modes[initialQuality],false,false,true,true);
             m.Line();
-            var notes=new[]{"按网络调整","字体平滑与特效","平滑文字，减少特效","降低色深与特效"};
+            var notes=new[]{"按网络调整","平滑文字，自适应带宽","平滑文字，减少特效","降低色深与特效"};
             var glyphs=new[]{"\uE701","\uE91B","\uE9E9","\uE945"};
             for(int i=0;i<Profile.Modes.Length;i++){
                 int option=i;
@@ -427,7 +465,7 @@ public class Session:Window {
             try{Surface.Client.FullScreen=full;}catch(COMException){if(!logged)throw;}
             FitLocal();
         }
-        if(ready){if(!testing)Surface.Focus();QueueResize();}
+        if(ready){SyncSampling();if(!testing)Surface.Focus();QueueResize();}
     }
     void PlaceBar(){
         if(floating==null)return;
