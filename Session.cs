@@ -52,7 +52,7 @@ public class RdpSurface:Forms.AxHost {
         object device=(uint)100;opt.set_Property("DeviceScaleFactor",ref device);
     }
 }
-public class Session:Window {
+public partial class Session:Window {
     readonly Launcher parent; public Profile P; public RdpSurface Surface;
     WindowsFormsHost holder;Grid viewport;DockPanel inner; Border bar;Window floating;
     // Native siblings share a z-order. A WPF overlay cannot cover the ActiveX HWND.
@@ -336,6 +336,7 @@ public class Session:Window {
         brand.Margin=new Thickness(0,0,12,0);brand.FontFamily=new FontFamily("Segoe UI");d.Children.Add(brand);
         var right=Ui.H();DockPanel.SetDock(right,Dock.Right);d.Children.Add(right);
         metric=Ui.Label("",12,"Muted");metric.Margin=new Thickness(8,0,14,0);right.Children.Add(metric);
+        AddFileButton(right);
         displayButton=Ui.Btn("",ShowMenu);displayButton.Style=(Style)parent.W.Resources["Plain"];
         var cap=Ui.H();cap.Children.Add(Ui.Glyph("\uE7F4",15));cap.Children.Add(Ui.Label("  显示  ",13));displayChevron=Ui.Glyph("\uE70D",10);cap.Children.Add(displayChevron);displayButton.Content=cap;right.Children.Add(displayButton);
         expand=Tool("\uE740","全屏 / 还原",()=>SetFull(!full));right.Children.Add(expand);
@@ -357,14 +358,7 @@ public class Session:Window {
         };d.Children.Add(address);return wrap;
     }
     void ShowMenu(){
-        if(activeMenu!=null&&activeMenu.IsOpen){activeMenu.Close();return;}
-        var menu=new Flyout(parent.W,325);activeMenu=menu;menuOpen=true;
-        displayButton.Background=Ui.B("Hover");displayChevron.Text="\uE70E";
-        BuildMenu(menu,0,logged);
-        menu.Open(displayButton,delegate{
-            menuOpen=false;lastOver=DateTime.Now;displayButton.Background=Brushes.Transparent;displayChevron.Text="\uE70D";
-            activeMenu=null;
-        },true);
+        OpenToolbarMenu(displayButton,displayChevron,m=>BuildMenu(m,0,logged));
     }
     internal void BuildMenu(Flyout m,int page,bool canChange){
         Action home=()=>BuildMenu(m,0,canChange);

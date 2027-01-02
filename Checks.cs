@@ -145,6 +145,26 @@ public static class Checks {
         Check(alive!=null&&alive.IsOpen&&alive.Card.IsVisible,"popup is visible on live toolbar");
         alive.Close();Flush();
         Check(!alive.IsOpen,"popup closed");
+        Click(s.FileButton);
+        var files=(Flyout)typeof(Session).GetField("activeMenu",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(s);
+        Check(files!=null&&files.IsOpen&&files.Rows.Children.OfType<System.Windows.Controls.Button>().All(b=>!b.IsEnabled),"no transfer before login");
+        files.Close();Flush();
+        var fileMenu=new Flyout(l.W,325);
+        s.BuildFileMenu(fileMenu,true,false);
+        Check(fileMenu.Rows.Children.OfType<System.Windows.Controls.Button>().All(b=>!b.IsEnabled),"no clipboard sharing");
+        s.BuildFileMenu(fileMenu,true,true);
+        Check(fileMenu.Rows.Children.OfType<System.Windows.Controls.Button>().Count(b=>b.IsEnabled)==3,"three file actions");
+        var fileGrid=(FrameworkElement)fileMenu.Card.Parent;fileMenu.ReleasePreview();
+        Snapshot(fileGrid,"files",351);
+        string samplePath=Path.Combine(Settings.Folder,"中文 文件.txt");File.WriteAllText(samplePath,"sample");
+        var paths=Session.TransferList(new[]{samplePath,Settings.Folder});
+        Check(paths.Count==2&&paths[0]==samplePath&&paths[1]==Settings.Folder,"file and folder paths");
+        var data=new DataObject();data.SetFileDropList(paths);
+        Check(data.GetFileDropList().Count==2,"Windows file drop format");
+        foreach(string invalid in new[]{Path.GetPathRoot(samplePath),samplePath+".missing"}){
+            bool rejected=false;try{Session.TransferList(new[]{invalid});}catch(IOException){rejected=true;}
+            Check(rejected,"reject missing and drive root");
+        }
         var fly=new Flyout(l.W,325);s.BuildMenu(fly,0,true);
         var displayed=(System.Windows.Controls.Grid)fly.Card.Parent;fly.ReleasePreview();
         var hostWindow=new Window{Content=displayed,ShowInTaskbar=false,Opacity=0,ShowActivated=false,ResizeMode=ResizeMode.NoResize,WindowStyle=WindowStyle.None,SizeToContent=SizeToContent.WidthAndHeight};
