@@ -10,6 +10,10 @@ FluentRDP 在 Windows 自带的 RDP 控件上提供中文连接界面、全屏�
   <img src="docs/dark.png" width="48%" alt="深色连接窗口">
 </p>
 
+## 1.4.9 更新
+
+调整内置 RDP 的断线重连处理与原生重连提示，完善系统组合键处理和连接偏好。真实远端连接、文件传输及多显示器需在实际环境验证。
+
 ## 1.4.4 断线重连
 
 内置模式下，网络中断并触发 RDP 自动重连时，提示框会显示远端地址、重试次数和倒计时。点击「立即重试」可跳过等待。点击「取消重连」或按 Esc 会结束本次连接并返回主界面。恢复连接后，提示框自动关闭。使用系统 MSTSC 时仍显示系统提示框。
@@ -36,7 +40,7 @@ FluentRDP 在 Windows 自带的 RDP 控件上提供中文连接界面、全屏�
 
 详见[使用说明](使用说明.md)和[显示设置截图](docs/display.png)。
 
-发布包未做数字签名。可运行 `Get-FileHash .\FluentRDP-1.4.4-x64.msi -Algorithm SHA256` 与随附的 `SHA256SUMS.txt` 核对。安装版仅供当前用户使用，可在 Windows「设置 → 应用 → 已安装的应用」卸载，默认保留连接记录。
+发布包未做数字签名。可运行 `Get-FileHash .\FluentRDP-1.4.9-x64.msi -Algorithm SHA256` 与随附的 `SHA256SUMS.txt` 核对。安装版仅供当前用户使用，可在 Windows「设置 → 应用 → 已安装的应用」卸载，默认保留连接记录。
 
 ## 连接中的显示设置
 
@@ -71,7 +75,7 @@ if ($test.ExitCode -ne 0) { throw (Get-Content (Join-Path $run.FullName 'test-er
 Get-Content (Join-Path $run.FullName 'test-ok.txt')
 ```
 
-可选的 IPv6 回环测试和构建细节见 [BUILD.md](BUILD.md)。1.4.4 已通过本地离线自检和回环测试，实际断线重连、跨电脑文件传输和多屏体验仍需在目标环境验证。
+可选的 IPv6 回环测试和构建细节见 [BUILD.md](BUILD.md)。1.4.9 已通过本地离线自检，实际断线重连、跨电脑文件传输和多屏体验仍需在目标环境验证。
 
 ## 隐私和兼容性
 

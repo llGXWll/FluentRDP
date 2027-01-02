@@ -37,7 +37,7 @@ public partial class Session {
         build(menu);
         menu.Open(anchor,delegate{
             if(menuOwner!=anchor||activeMenu==menu){anchor.Background=Brushes.Transparent;arrow.Text="\uE70D";}
-            if(activeMenu==menu){menuOpen=false;lastOver=DateTime.Now;activeMenu=null;menuOwner=null;}
+            if(activeMenu==menu){menuOpen=false;lastOver=DateTime.Now;activeMenu=null;menuOwner=null;RestoreRemoteFocus();}
         },true);
     }
     static void FileHint(Flyout m,string text,bool heading){

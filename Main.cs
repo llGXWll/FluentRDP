@@ -18,7 +18,7 @@ using Forms=System.Windows.Forms;
 using System.Globalization;
 [assembly:AssemblyTitle("FluentRDP")]
 [assembly:AssemblyDescription("Windows 远程桌面客户端")]
-[assembly:AssemblyVersion("1.4.4.0")]
+[assembly:AssemblyVersion("1.4.9.0")]
 namespace FluentDesk {
 public static class Entry {
     [STAThread] public static int Main(string[] args){
@@ -88,6 +88,7 @@ public sealed class Launcher {
     StackPanel general,extra,tabs,panel;
     TextBlock nativeInfo;
     CheckBox remember=Ui.Check("记住地址、用户名和显示设置",true),full=Ui.Check("连接后进入全屏"),clip=Ui.Check("共享剪贴板",true),mic=Ui.Check("使用本地麦克风"),native=Ui.Check("使用系统 MSTSC 打开");
+    internal readonly ComboBox keyboard=Ui.Choices("在远程电脑上","在本机上");
     ComboBox resolution=Ui.Choices("仅缩放画面（保持布局）","动态调整远端分辨率","1280 × 720","1600 × 900","1920 × 1080","2560 × 1440","3440 × 1440","3840 × 2160"),
      scale=Ui.Choices("跟随系统","100%","125%","150%","175%","200%","225%","250%","300%"),
      display=Ui.Choices("单显示器","所有显示器","选择显示器"),
@@ -128,6 +129,7 @@ public sealed class Launcher {
         var save=Ui.Btn("另存为",SaveFile);save.Margin=new Thickness(8,0,8,0);files.Children.Add(save);
         var forget=Ui.Btn("清空记录",ClearHistory);forget.Style=(Style)W.Resources["Plain"];files.Children.Add(forget);extra.Children.Add(files);
         var note=Ui.Label("内嵌登录使用填写的账号。用户名留空时由 Windows 选择。密码不保存。",12,"Muted");note.Margin=new Thickness(0,7,0,5);extra.Children.Add(note);
+        keyboard.ToolTip="选择「在远程电脑上」后，远程画面获得焦点时，窗口和全屏模式都会转发 Windows 快捷键。下次连接生效。";
         clip.ToolTip="允许双向复制文字、文件和文件夹。远端策略可能限制文件传输。";perf.ToolTip="高清优先保留字体平滑和桌面特效，自动检测带宽。均衡保留平滑文字，减少动画。\n流畅优先降低色深并减少特效。实际效果取决于远端策略。";
         resolution.IsEditable=true;resolution.IsTextSearchEnabled=false;
         resolution.ToolTip="选择预设，也可输入宽 × 高，例如 1920 × 1200";
@@ -197,7 +199,7 @@ public sealed class Launcher {
     public void Fill(Profile p){
         loading=true;try{
             user.Text=p.User;host.Text=p.Endpoint;clip.IsChecked=p.Clipboard;mic.IsChecked=p.Microphone;
-            audio.SelectedIndex=p.Sound;full.IsChecked=p.Full;native.IsChecked=p.SystemClient;
+            keyboard.SelectedIndex=p.RemoteKeys?0:1;audio.SelectedIndex=p.Sound;full.IsChecked=p.Full;native.IsChecked=p.SystemClient;
             perf.SelectedIndex=p.Quality;
             resolution.Text=p.Resolution=="自动"?"动态调整远端分辨率":p.Resolution=="保持布局"?"仅缩放画面（保持布局）":p.Resolution;
             int si=scale.Items.IndexOf(p.Scale+"%");scale.SelectedIndex=Math.Max(0,si);
@@ -208,7 +210,7 @@ public sealed class Launcher {
     }
     public Profile Collect(){
         var p=new Profile();p.ParseHost(host.Text,3389);p.User=Profile.SafeLine(user.Text);p.VerifyUser();
-        p.Clipboard=clip.IsChecked==true;p.Microphone=mic.IsChecked==true;p.Sound=Math.Max(0,audio.SelectedIndex);
+        p.RemoteKeys=keyboard.SelectedIndex==0;p.Clipboard=clip.IsChecked==true;p.Microphone=mic.IsChecked==true;p.Sound=Math.Max(0,audio.SelectedIndex);
         p.Full=full.IsChecked==true;p.Display=Math.Max(0,display.SelectedIndex);p.Quality=perf.SelectedIndex;
         p.SystemClient=native.IsChecked==true;
         p.Resolution=resolution.Text.Trim()=="动态调整远端分辨率"?"自动":resolution.Text.Trim()=="仅缩放画面（保持布局）"?"保持布局":resolution.Text.Trim();
@@ -245,12 +247,13 @@ public sealed class Launcher {
                 Hint(display.SelectedIndex==0?"仅缩放画面会保持远端尺寸。动态调整可能使远端桌面图标重新排列。":"选择一块显示器时使用全屏，双击连接栏地址可退出全屏。");}
         }else if(index==2){
             panel.Children.Add(Ui.Row("\uE767","远程音频",audio));clip.Margin=mic.Margin=new Thickness(6,10,0,5);
+            panel.Children.Add(Ui.Row("\uE765","Windows 快捷键",keyboard));
             panel.Children.Add(clip);panel.Children.Add(mic);
             Hint("仅对可信的电脑启用共享。默认不映射磁盘、打印机或智能卡。");
         }else if(index==3){
             native.Margin=new Thickness(6,5,0,4);panel.Children.Add(native);
             nativeInfo=Ui.Label("",13,"Muted");nativeInfo.Margin=new Thickness(6,4,8,10);nativeInfo.TextWrapping=TextWrapping.Wrap;panel.Children.Add(nativeInfo);Route();
-            Hint("FluentRDP  1.4.4   ·   界面跟随 Windows 深浅色设置");
+            Hint("FluentRDP  1.4.9   ·   界面跟随 Windows 深浅色设置");
         }
         W.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate{
             if(!W.IsVisible)return;var s=Forms.Screen.FromHandle(new WindowInteropHelper(W).Handle);

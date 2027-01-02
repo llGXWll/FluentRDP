@@ -131,16 +131,19 @@ public partial class Session:Window {
         };
         Closing+=(o,e)=>{
             if(!testing&&!ending&&logged&&reconnect==null&&MessageBox.Show(this,"要断开当前远程连接吗？","远程桌面连接",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){e.Cancel=true;return;}
-            ending=true;ClearReconnect();resize.Stop();timer.Stop();if(activeMenu!=null)activeMenu.Close();
+            ending=true;if(!testing)System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged-=NetworkChanged;
+            StopWatchingDialog();ClearReconnect();resize.Stop();timer.Stop();if(activeMenu!=null)activeMenu.Close();
             if(floating!=null){floating.Content=null;floating.Close();floating=null;}
             try{Surface.Detach();}catch{}
             try{Surface.Client.Disconnect();}catch(COMException){}
             try{Surface.Security.ResetPassword();}catch{}
         };
         Closed+=delegate{
+            if(dialogGuard!=null){dialogGuard.Dispose();dialogGuard=null;}
             try{holder.Dispose();}catch{}
             if(!testing){parent.W.Show();parent.W.Activate();}
         };
+        Activated+=delegate{RestoreRemoteFocus();};
         StateChanged+=delegate{
             if(reconnect!=null&&WindowState!=WindowState.Minimized){
                 if(!reconnect.IsVisible)reconnect.Show();
@@ -195,7 +198,11 @@ public partial class Session:Window {
         security.AllowPromptingForCredentials=choose;security.PromptForCredentials=choose;
         security.PromptForCredsOnClient=choose;
         if(!choose)Login.ApplyName(c,P.User);
-        if(c.SecuredSettingsEnabled!=0)c.SecuredSettings3.KeyboardHookMode=2;
+        if(c.SecuredSettingsEnabled!=0){
+            // Our borderless fullscreen is not necessarily ActiveX fullscreen.
+            c.SecuredSettings3.KeyboardHookMode=P.RemoteKeys?1:0;
+            if(P.RemoteKeys)try{adv.EnableWindowsKey=1;}catch(COMException){}
+        }
         if(plan!=null){
             stableWidth=plan.Bounds.Width;stableHeight=plan.Bounds.Height;
             c.DesktopWidth=stableWidth;c.DesktopHeight=stableHeight;
@@ -284,13 +291,16 @@ public partial class Session:Window {
             if(remote.DesktopWidth>0&&remote.DesktopHeight>0){stableWidth=remote.DesktopWidth;stableHeight=remote.DesktopHeight;FitLocal();}
         }
         SyncSampling();RevealRemote();
+        RefreshDialogThreads();
         logged=true;metric.Text="已连接";parent.Status("");parent.Remember(P);
         if(full){pinned=true;pin.Content=Ui.Glyph("\uE77A",15);lastOver=DateTime.Now;PlaceBar();if(!floating.IsVisible)floating.Show();}
         Surface.Focus();QueueResize();
     }
     void Disconnected(int code){
         if(ending)return;
-        string msg="";try{var c=Surface.Client;msg=c.GetErrorDescription((uint)code,(uint)c.ExtendedDisconnectReason);}catch{}
+        int extended=-1;string msg="";
+        try{var c=Surface.Client;extended=(int)c.ExtendedDisconnectReason;msg=c.GetErrorDescription((uint)code,(uint)extended);}catch(COMException){}
+        if(AfterDisconnect(code,extended))return;
         if(logged&&(code==0||code==1||code==2||code==3)){parent.Status("远程会话已结束。");ending=true;Close();return;}
         Fail("连接已断开（"+code+"）  "+msg);
     }
@@ -336,7 +346,7 @@ public partial class Session:Window {
         var wrap=new Border{Height=44,Padding=new Thickness(5,2,5,2),BorderThickness=new Thickness(0,0,0,1)};
         wrap.SetResourceReference(Border.BackgroundProperty,"Bar");wrap.SetResourceReference(Border.BorderBrushProperty,"Edge");
         var d=new DockPanel();wrap.Child=d;
-        pin=Tool("\uE77A","取消固定后自动隐藏，再次点击可固定",delegate{pinned=!pinned;pin.Content=Ui.Glyph(pinned?"\uE77A":"\uE718",15);lastOver=DateTime.Now;});
+        pin=Tool("\uE77A","取消固定后自动隐藏，再次点击可固定",delegate{pinned=!pinned;pin.Content=Ui.Glyph(pinned?"\uE77A":"\uE718",15);lastOver=DateTime.Now;RestoreRemoteFocus();});
         pin.Visibility=Visibility.Collapsed;d.Children.Add(pin);
         d.Children.Add(new Image{Source=Ui.Icon(),Width=25,Height=25,Margin=new Thickness(7,0,9,0)});
         var brand=Ui.Label("FluentRDP",13,"Accent");brand.FontWeight=FontWeights.SemiBold;
@@ -363,6 +373,14 @@ public partial class Session:Window {
                 }else if(floating!=null){posX=Math.Max(0,Math.Min(1,(win.Left-Left)/Math.Max(1,ActualWidth-win.Width)));PlaceBar();}
             }
         };d.Children.Add(address);return wrap;
+    }
+    void RestoreRemoteFocus(){
+        if(testing||ending||!logged)return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate{
+            if(ending||!logged||reconnect!=null||menuOpen||WindowState==WindowState.Minimized||!IsEnabled)return;
+            if(floating!=null&&floating.IsActive)Activate();
+            if(IsActive&&!Surface.IsDisposed&&Surface.CanFocus&&!Surface.ContainsFocus)Surface.Focus();
+        }));
     }
     void ShowMenu(){
         if(reconnect!=null){reconnect.Activate();return;}
@@ -467,7 +485,10 @@ public partial class Session:Window {
             try{Surface.Client.FullScreen=full;}catch(COMException){if(!logged)throw;}
             FitLocal();
         }
+        RefreshDialogThreads();
+        Later(RefreshDialogThreads);
         PositionReconnect();
+        RestoreRemoteFocus();
         if(ready){SyncSampling();if(!testing)Surface.Focus();QueueResize();}
     }
     void PlaceBar(){

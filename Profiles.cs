@@ -17,7 +17,7 @@ namespace FluentDesk {
 public class Profile {
     public string Host="", User="", Resolution="保持布局", Monitors="", Topology="";
     public int Port=3389, Scale=0, Display=0, Sound=0;
-    public bool DynamicOptIn=false;
+    public bool DynamicOptIn=false, RemoteKeys=true;
     public bool Clipboard=true, Microphone=false, Full=false, SystemClient=false, Fast=true;
     public int Picture=-1;
     public static readonly string[] Modes={"自动","高清优先","均衡","流畅优先"};
@@ -124,6 +124,7 @@ public class Profile {
         if(Resolution!="自动"&&Display==0)b.AppendLine("smart sizing:i:1");
         b.AppendLine("dynamic resolution:i:"+(size==null&&Display==0?1:0));
         if(Scale>=100&&Scale<=300){b.AppendLine("desktopscalefactor:i:"+Scale);b.AppendLine("devicescalefactor:i:100");}
+        b.AppendLine("keyboardhook:i:"+(RemoteKeys?1:0));
         b.AppendLine("redirectclipboard:i:"+(Clipboard?1:0));b.AppendLine("audiomode:i:"+Math.Max(0,Math.Min(2,Sound)));
         b.AppendLine("audiocapturemode:i:"+(Microphone?1:0));
         int auto=Adaptive?1:0;
@@ -152,6 +153,7 @@ public class Profile {
         var p=new Profile();
         p.ParseHost(val("full address"),num("server port",3389));p.User=SafeLine(val("username"));
         if(p.User!=""&&val("domain")!=""&&!p.User.Contains("\\")&&!p.User.Contains("@"))p.User=SafeLine(val("domain"))+"\\"+p.User;
+        p.RemoteKeys=num("keyboardhook",1)!=0;
         p.Full=num("screen mode id",1)==2;p.Clipboard=num("redirectclipboard",0)==1;
         p.Display=num("use multimon",0)==1?1:0;
         if(p.Display==1&&val("selectedmonitors")!=""){p.Display=2;p.Monitors=string.Join(",",Ids(val("selectedmonitors").Replace(" ","")));}
